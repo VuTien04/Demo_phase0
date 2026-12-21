@@ -1,7 +1,6 @@
 package com.shop.demo.controller;
 
 import com.shop.demo.constant.ApiConstant;
-import com.shop.demo.constant.DatabaseConstant;
 import com.shop.demo.domain.Products;
 import com.shop.demo.dto.request.CreateProductRequestDTO;
 import com.shop.demo.dto.response.ProductResponse;
@@ -43,5 +42,14 @@ public class ProductsController {
     public ResponseEntity<ProductResponse> create(@RequestBody CreateProductRequestDTO requestDTO){
         ProductResponse productResponse = productsService.createProduct(requestDTO);
         return ResponseEntity.ok(productResponse);
+    }
+
+    @GetMapping(ApiConstant.Products.FILTER)
+    public ResponseEntity<List<ProductResponse>> filter(
+            @RequestParam(name = "name", required = false) String name,
+            @RequestParam(name = "color", required = false) String color,
+            @RequestParam(name = "fromPrice", required = false) Long fromPrice,
+            @RequestParam(name = "toPrice", required = false) Long toPrice) {
+        return ResponseEntity.ok(productsService.filter(name, color, fromPrice, toPrice));
     }
 }

@@ -9,5 +9,6 @@ public class ApiConstant {
         public static final String GET_BY_COLOR = "/color";
         public static final String GET_BY_NAME_AND_PRICE = "/price";
         public static final String GET_BY_NAME = "/name";
+        public static final String FILTER = "/filter";
     }
 }

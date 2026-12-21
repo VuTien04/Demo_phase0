@@ -4,13 +4,12 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.shop.demo.Enum.Status;
 import com.shop.demo.constant.DatabaseConstant;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 @Entity
 @Table(name = DatabaseConstant.Variants.TABLE)
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 public class Variants extends AbstractEntity {
@@ -44,6 +43,7 @@ public class Variants extends AbstractEntity {
     @Column(name = DatabaseConstant.Variants.IS_DELETED)
     private Boolean is_delete;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = DatabaseConstant.Variants.STATUS)
     private Status status;
 

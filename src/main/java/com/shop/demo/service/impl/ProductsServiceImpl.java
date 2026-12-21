@@ -8,6 +8,7 @@ import com.shop.demo.dto.response.ProductResponse;
 import com.shop.demo.mapper.ProductsMapper;
 import com.shop.demo.mapper.VariantsMapper;
 import com.shop.demo.repository.ProductsRepository;
+import com.shop.demo.repository.VariantsRepository;
 import com.shop.demo.service.ProductsService;
 import com.shop.demo.utils.BaseUtils;
 import jakarta.persistence.EntityManager;
@@ -26,10 +27,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ProductsServiceImpl implements ProductsService {
     private final ProductsRepository productsRepository;
+    private final VariantsRepository variantsRepository;
     private final ProductsMapper productsMapper;
     private final VariantsMapper variantsMapper;
     private final EntityManager entityManager;
-    private final BaseUtils baseUtils = new BaseUtils();
     @Override
     public List<Products> getAll() {
         return productsRepository.findAll();
@@ -65,8 +66,12 @@ public class ProductsServiceImpl implements ProductsService {
         }
         Products products = productsMapper.toProduct(requestDto);
         List<Variants> variants = variantsMapper.toVariantsList(requestDto.getVariants());
-        products.setVariants(variants);
         Products productSave =  productsRepository.save(products);
+        if (variants != null && !variants.isEmpty()){
+            variants.forEach(item->item.setProduct(productSave));
+            List<Variants> variantSaved = variantsRepository.saveAll(variants);
+            productSave.setVariants(variantSaved);
+        }
         return productsMapper.toProductResponse(productSave);
     }
 
@@ -78,6 +83,19 @@ public class ProductsServiceImpl implements ProductsService {
         List<Predicate> predicates = new ArrayList<>();
         if (name!=null && !name.isEmpty()){
             Predicate predicate = criteriaBuilder.like(root.get("name"), "%"+name+"%");
+            predicates.add(predicate);
+        }
+        if (BaseUtils.isEmpty(color)){
+            Predicate predicate = criteriaBuilder.like(root.get("color"),"%"+color+"%");
+            predicates.add(predicate);
+        }
+        if(fromPrice!=null && fromPrice >=0 ){
+            Predicate predicate = criteriaBuilder.greaterThanOrEqualTo(root.get("price"), fromPrice);
+            predicates.add(predicate);
+        }
+        if(toPrice!=null && toPrice >=0 ){
+            Predicate predicate = criteriaBuilder.lessThanOrEqualTo(root.get("price"), toPrice);
+            predicates.add(predicate);
         }
         criteriaQuery.where(predicates.toArray(new Predicate[0]));
         List<Products> products = entityManager.createQuery(criteriaQuery).getResultList();
@@ -86,10 +104,10 @@ public class ProductsServiceImpl implements ProductsService {
     }
 
     public void validateCreateProduct(CreateProductRequestDTO requestDto) {
-        if(baseUtils.isEmpty(requestDto.getName())) {
+        if(BaseUtils.isEmpty(requestDto.getName())) {
             throw new IllegalArgumentException("name can't be empty");
         }
-        if(baseUtils.isEmpty(requestDto.getColor())) {
+        if(BaseUtils.isEmpty(requestDto.getColor())) {
             throw new IllegalArgumentException("color can't be empty");
         }
         if(requestDto.getPrice() == null) {
@@ -102,8 +120,14 @@ public class ProductsServiceImpl implements ProductsService {
 
     public void validateVariant(List<VariantsDTO> dto){
         for (VariantsDTO variantsDTO : dto) {
-            if(baseUtils.isEmpty(variantsDTO.getName()) ||  baseUtils.isEmpty(variantsDTO.getColor()) || baseUtils.isEmpty(variantsDTO.getSku())) {
+            if(BaseUtils.isEmpty(variantsDTO.getName())) {
                 throw new IllegalArgumentException("name can't be empty");
+            }
+            if(BaseUtils.isEmpty(variantsDTO.getColor())) {
+                throw new IllegalArgumentException("color can't be empty");
+            }
+            if(BaseUtils.isEmpty(variantsDTO.getSku())){
+                throw new IllegalArgumentException("sku can't be empty");
             }
             if(variantsDTO.getPrice() <= 0) {
                 throw new IllegalArgumentException("price can't be negative");
