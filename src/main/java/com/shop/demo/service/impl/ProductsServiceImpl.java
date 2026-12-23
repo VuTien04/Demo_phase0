@@ -3,6 +3,7 @@ package com.shop.demo.service.impl;
 import com.shop.demo.domain.Products;
 import com.shop.demo.domain.Variants;
 import com.shop.demo.dto.request.CreateProductRequestDTO;
+import com.shop.demo.dto.request.UpdateProductRequestDTO;
 import com.shop.demo.dto.request.VariantsDTO;
 import com.shop.demo.dto.response.ProductResponse;
 import com.shop.demo.mapper.ProductsMapper;
@@ -22,6 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -60,7 +64,7 @@ public class ProductsServiceImpl implements ProductsService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ProductResponse createProduct(CreateProductRequestDTO requestDto) {
-        validateCreateProduct(requestDto);
+        validateProduct(requestDto);
         if(!(requestDto.getVariants() == null)){
             validateVariant(requestDto.getVariants());
         }
@@ -85,7 +89,7 @@ public class ProductsServiceImpl implements ProductsService {
             Predicate predicate = criteriaBuilder.like(root.get("name"), "%"+name+"%");
             predicates.add(predicate);
         }
-        if (BaseUtils.isEmpty(color)){
+        if (!BaseUtils.isEmpty(color)){
             Predicate predicate = criteriaBuilder.like(root.get("color"),"%"+color+"%");
             predicates.add(predicate);
         }
@@ -103,7 +107,23 @@ public class ProductsServiceImpl implements ProductsService {
         return productsMapper.toProductResponseList(products);
     }
 
-    public void validateCreateProduct(CreateProductRequestDTO requestDto) {
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ProductResponse updateProduct(UpdateProductRequestDTO updateProductRequestDTO) {
+        validateUpdateProduct(updateProductRequestDTO);
+        validateVariant(updateProductRequestDTO.getVariants());
+        Products products = productsRepository.findById(updateProductRequestDTO.getId()).
+                orElseThrow(()->new RuntimeException("product not found"));
+        List<Variants> variantsList = products.getVariants();
+        productsMapper.toProductUpdate(updateProductRequestDTO, products);
+        if (variantsList != null){
+            List<Variants> variantsSaved =  updateVariantsList(updateProductRequestDTO.getVariants(),variantsList);
+            products.setVariants(variantsSaved);
+        }
+        return productsMapper.toProductResponse(products);
+    }
+
+    public void validateProduct(CreateProductRequestDTO requestDto) {
         if(BaseUtils.isEmpty(requestDto.getName())) {
             throw new IllegalArgumentException("name can't be empty");
         }
@@ -136,5 +156,53 @@ public class ProductsServiceImpl implements ProductsService {
                 throw new IllegalArgumentException("stock can't be negative");
             }
         }
+    }
+
+    public void validateUpdateProduct(UpdateProductRequestDTO requestDto) {
+        if(BaseUtils.isEmpty(requestDto.getName())) {
+            throw new IllegalArgumentException("name can't be empty");
+        }
+        if(BaseUtils.isEmpty(requestDto.getColor())) {
+            throw new IllegalArgumentException("color can't be empty");
+        }
+        if(requestDto.getPrice() == null) {
+            throw new IllegalArgumentException("price can't be null");
+        }
+        if (requestDto.getPrice() <= 0) {
+            throw new IllegalArgumentException("price can't be negative");
+        }
+    }
+
+    public List<Variants> updateVariantsList(List<VariantsDTO> requestDto, List<Variants> variants){
+        List<String> variantRequestIds = requestDto.stream().map(VariantsDTO::getId).toList();
+        List<String> variantsIds = variants.stream().map(Variants::getId).toList();
+        List<Variants> variantsList = new ArrayList<>();
+        handleDeleteProduct(variantRequestIds, variantsIds);
+        return updateVariants(requestDto, variantsList);
+    }
+
+    public void handleDeleteProduct(List<String> variantIds, List<String> variantRequestIds){
+        List<String> listDeleteIds = variantIds.stream().filter(i->!variantRequestIds.contains(i)).toList();
+        variantsRepository.softDeleteVariantsByIds(listDeleteIds);
+    }
+
+    public List<Variants> updateVariants(List<VariantsDTO> requestDto, List<Variants> variants){
+        List<Variants> variantsList = new ArrayList<>();
+        Map<String,Variants> variantsMap = variants.stream().collect(Collectors.toMap(Variants::getId, Function.identity()));
+        for (VariantsDTO variantsDTO : requestDto) {
+            if(variantsDTO.getId() == null){
+                Variants createVariant = variantsMapper.toVariants(variantsDTO);
+                variantsList.add(createVariant);
+            }
+            if(variantsDTO.getId() != null){
+                Variants updateVariant = variantsMap.get(variantsDTO.getId());
+                if(updateVariant == null){
+                    throw new RuntimeException("variant not found");
+                }
+                updateVariant = variantsMapper.toVariants(variantsDTO);
+                variantsList.add(updateVariant);
+            }
+        }
+        return variantsRepository.saveAll(variantsList);
     }
 }

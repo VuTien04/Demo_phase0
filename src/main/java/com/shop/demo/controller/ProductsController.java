@@ -3,6 +3,7 @@ package com.shop.demo.controller;
 import com.shop.demo.constant.ApiConstant;
 import com.shop.demo.domain.Products;
 import com.shop.demo.dto.request.CreateProductRequestDTO;
+import com.shop.demo.dto.request.UpdateProductRequestDTO;
 import com.shop.demo.dto.response.ProductResponse;
 import com.shop.demo.service.ProductsService;
 import lombok.RequiredArgsConstructor;
@@ -51,5 +52,10 @@ public class ProductsController {
             @RequestParam(name = "fromPrice", required = false) Long fromPrice,
             @RequestParam(name = "toPrice", required = false) Long toPrice) {
         return ResponseEntity.ok(productsService.filter(name, color, fromPrice, toPrice));
+    }
+
+    @PutMapping()
+    public ResponseEntity<ProductResponse> update(@RequestBody UpdateProductRequestDTO requestDTO){
+        return ResponseEntity.ok(productsService.updateProduct(requestDTO));
     }
 }
